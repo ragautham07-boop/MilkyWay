@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "570230602966",
+    "project_id": "milkyway-fa8f0",
+    "storage_bucket": "milkyway-fa8f0.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:570230602966:android:7ace240f9b0fd8c3941d77",
+        "android_client_info": {
+          "package_name": "com.example.milkyway"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCJoKa-Z7Z9XxqJT5mSBSvSgzHinLYdapQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

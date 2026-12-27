@@ -1,0 +1,56 @@
+rules_version = '2';
+// Draft rules for MilkWay. Not yet tested or deployed.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function me() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function isAdmin() { return signedIn() && me().role == 'admin'; }
+    function isStaff() { return signedIn() && me().role == 'staff' && me().approved == true; }
+    function own(uid) { return signedIn() && request.auth.uid == uid; }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    // 8 PM India time on the previous day (570 minutes before 00:00 UTC of that date).
+    function beforeCutoff(day) {
+      let p = day.split('-');
+      return request.time < timestamp.date(int(p[0]), int(p[1]), int(p[2])) - duration.value(570, 'm');
+    }
+
+    match /users/{uid} {
+      allow read: if own(uid) || isAdmin() || (isStaff() && resource.data.role == 'customer' && resource.data.approved == true);
+      allow create: if own(uid) && request.resource.data.role == 'customer' && request.resource.data.approved == false;
+      allow write: if isAdmin();
+      // Customers: address and route changes go into "pending" for admin approval.
+      allow update: if own(uid) && resource.data.role == 'customer'
+        && changed().hasOnly(['name', 'phone', 'email', 'product', 'ml', 'qty', 'slot', 'pending', 'mix', 'altPhone', 'instructions', 'dob', 'gender', 'idLast4']);
+      // Staff: own profile and route only.
+      allow update: if own(uid) && resource.data.role == 'staff'
+        && changed().hasOnly(['name', 'phone', 'route', 'licence', 'vehicle', 'expiry', 'submitted']);
+
+      // Extra packets and skipped dates. Document id: yyyy-mm-dd
+      match /days/{day} {
+        allow read: if own(uid) || isAdmin() || isStaff();
+        allow write: if isAdmin() || (own(uid) && beforeCutoff(day));
+      }
+      // Payments received: only the admin can record them.
+      match /payments/{id} {
+        allow read: if own(uid) || isAdmin();
+        allow write: if isAdmin();
+      }
+      // Delivery OTP: only the customer and admin can read it.
+      match /otps/{day} {
+        allow read: if own(uid) || isAdmin();
+        allow create: if own(uid);
+      }
+      // Staff can record a delivery only with the matching OTP.
+      match /deliveries/{day} {
+        allow read: if own(uid) || isAdmin() || isStaff();
+        allow create: if isStaff()
+          && request.resource.data.otp == get(/databases/$(database)/documents/users/$(uid)/otps/$(day)).data.code;
+      }
+    }
+
+    match /products/{id} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+  }
+}
